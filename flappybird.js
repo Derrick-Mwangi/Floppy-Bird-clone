@@ -3,7 +3,9 @@ let board;
 let boardWidth = 360;
 let boardHeight = 640;
 let context;
-let birdImg;
+// let birdImg;
+let birdImgs = [];
+let birdImgsIndex = 0;
 
 // bird
 let birdWidth = 34; // width/height ration = 408/228 = 17/12
@@ -37,6 +39,10 @@ let bird = {
  let gameOver = false;
  let score = 0;
 
+ let wingSound = new Audio("./sound/sfx_wing.wav");
+ let hitSound = new Audio("./sound/sfx_hit.wav");
+ let bgm = new Audio("./sound/bgm_mario.mp3")
+bgm.loop = true;
 
 window.onload = function() {
     board = document.getElementById("board");
@@ -48,12 +54,18 @@ window.onload = function() {
     // context.fillStyle = "green";
     // context.fillRect(bird.x, bird.y, bird.width, bird.height);
 
-    // load image
-    birdImg = new Image();
-    birdImg.onload = function() {
-        context.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+    // // load image
+    // birdImg = new Image();
+    // birdImg.onload = function() {
+    //     context.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+    // }
+    // birdImg.src = "./images/flappybird.png";
+
+    for (let i = 0; i < 4; i++) {
+        let birdImg = new Image();
+        birdImg.src = `./images/flappybird${i}.png`;
+        birdImgs.push(birdImg);
     }
-    birdImg.src = "./images/flappybird.png";
 
     topPipeImg = new Image();
     topPipeImg.src = "./images/toppipe.png";
@@ -63,7 +75,9 @@ window.onload = function() {
 
     requestAnimationFrame(update);
     setInterval(placePipes, 1500); // every 1.5 seconds
+    setInterval(animateBird, 100); // every 1/10 second
     document.addEventListener("keydown",moveBird);
+    bgm.play();
 }
 
 
@@ -78,10 +92,14 @@ function update() {
     velocityY += gravity;
     // bird.y += velocityY;
     bird.y = Math.max(bird.y + velocityY , 0); // apply gravity to current bird.y , limit the bird.y to top of the canvas
-    context.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+    // context.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+    context.drawImage(birdImgs[birdImgsIndex], bird.x, bird.y, bird.width, bird.height);
+    // birdImgsIndex++; // Increment  to next frame
+    // birdImgsIndex %= birdImgs.length // circle back with modules , max frames is 4
 
     if (bird.y > board.height) {
         gameOver = true;
+        bgm.pause();
     }
 
     // pipes
@@ -89,13 +107,14 @@ function update() {
         let pipe = pipeArray[i];
         pipe.x += velocityX;
         context.drawImage(pipe.img, pipe.x, pipe.y, pipe.width, pipe.height);
-
+        
         if (!pipe.passed && bird.x > pipe.x + pipe.width) {
             score += 0.5; // 0.5 because there are 2 pipes! so 0.5*2 = 1, 1 for each set of pipes
             pipe.passed = true;
         }
 
         if (detectCollision(bird, pipe)) {
+            hitSound.play();
             gameOver = true;
         }
     }
@@ -106,13 +125,21 @@ function update() {
     }
 
     // score
-    context.fillStyle = "white";
-    context.font= "45px san-serif";
-    context.fillText(score,5,45)
+         context.fillStyle = "white";
+        context.font= "45px san-serif";
+        context.fillText(score,5,45)
+
 
     if (gameOver) {
         context.fillText("GAMEOVER",5, 90);
+        bgm.pause();
+        bgm.currentTime = 0;
     }
+}
+
+function animateBird() {
+    birdImgsIndex++; // Increment  to next frame
+    birdImgsIndex %= birdImgs.length // circle back with modules , max frames is 4
 }
 
 function placePipes() {
@@ -150,6 +177,11 @@ function placePipes() {
 
 function moveBird(e) {
     if (e.code == "Space" || e.code == "ArrowUp" || e.code == "KeyX") {
+        if (bgm.paused) {
+            bgm.play();
+        }
+
+        wingSound.play();
         // jump 
         velocityY = -6;
 
